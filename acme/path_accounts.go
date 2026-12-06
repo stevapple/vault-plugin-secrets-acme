@@ -19,6 +19,7 @@ var keyTypes = []interface{}{
 	"EC256",
 	"EC384",
 	"RSA2048",
+	"RSA3072",
 	"RSA4096",
 	"RSA8192",
 }
@@ -107,6 +108,8 @@ func getKeyType(t string) (certcrypto.KeyType, error) {
 		return certcrypto.EC384, nil
 	case "RSA2048":
 		return certcrypto.RSA2048, nil
+	case "RSA3072":
+		return certcrypto.RSA3072, nil
 	case "RSA4096":
 		return certcrypto.RSA4096, nil
 	case "RSA8192":

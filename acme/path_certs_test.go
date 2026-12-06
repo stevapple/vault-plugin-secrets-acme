@@ -264,11 +264,25 @@ func checkCertificate(t *testing.T, resp *logical.Response) {
 }
 
 // TestCertsKeyType checks that a role's key_type decides the key a certificate
-// is issued with, and that a role without one still gets RSA 2048.
+// is issued with: a newly created role without key_type gets EC384, explicit
+// RSA3072 and EC256 roles issue matching keys, and a pre-existing role stored
+// with KeyType == "" continues issuing RSA 2048.
 func TestCertsKeyType(t *testing.T) {
 	config, b := getTestConfig(t)
 	createAccount(t, b, config.StorageView)
 	createRole(t, b, config.StorageView)
+
+	makeRequest(t, b, &logical.Request{
+		Operation: logical.CreateOperation,
+		Path:      "roles/rsa3072",
+		Storage:   config.StorageView,
+		Data: map[string]interface{}{
+			"account":          "lenstra",
+			"allow_subdomains": true,
+			"allowed_domains":  []string{"lenstra.fr"},
+			"key_type":         "RSA3072",
+		},
+	}, "")
 
 	makeRequest(t, b, &logical.Request{
 		Operation: logical.CreateOperation,
@@ -281,6 +295,14 @@ func TestCertsKeyType(t *testing.T) {
 			"key_type":         "EC256",
 		},
 	}, "")
+
+	legacy := &role{
+		Account:         "lenstra",
+		AllowSubdomains: true,
+		AllowedDomains:  []string{"lenstra.fr"},
+		CacheForRatio:   70,
+	}
+	require.NoError(t, legacy.save(context.Background(), config.StorageView, "roles/legacy"))
 
 	// lego v5 writes every private key as PKCS#8, so the PEM label says
 	// nothing about the key; parse it and look.
@@ -304,16 +326,28 @@ func TestCertsKeyType(t *testing.T) {
 	}
 
 	leaf, key := issue("lenstra.fr")
+	ecPub, ok := leaf.PublicKey.(*ecdsa.PublicKey)
+	require.True(t, ok, "a newly created role without key_type issues EC certificates")
+	require.Equal(t, "P-384", ecPub.Curve.Params().Name)
+	require.IsType(t, &ecdsa.PrivateKey{}, key)
+
+	leaf, key = issue("rsa3072")
 	pub, ok := leaf.PublicKey.(*rsa.PublicKey)
-	require.True(t, ok, "a role without key_type issues RSA certificates")
-	require.Equal(t, 2048, pub.N.BitLen())
+	require.True(t, ok, "an RSA3072 role issues RSA certificates")
+	require.Equal(t, 3072, pub.N.BitLen())
 	require.IsType(t, &rsa.PrivateKey{}, key)
 
 	leaf, key = issue("ec")
-	ecPub, ok := leaf.PublicKey.(*ecdsa.PublicKey)
+	ecPub, ok = leaf.PublicKey.(*ecdsa.PublicKey)
 	require.True(t, ok, "an EC256 role issues EC certificates")
 	require.Equal(t, "P-256", ecPub.Curve.Params().Name)
 	require.IsType(t, &ecdsa.PrivateKey{}, key)
+
+	leaf, key = issue("legacy")
+	pub, ok = leaf.PublicKey.(*rsa.PublicKey)
+	require.True(t, ok, "a legacy role stored with KeyType == \"\" still issues RSA 2048")
+	require.Equal(t, 2048, pub.N.BitLen())
+	require.IsType(t, &rsa.PrivateKey{}, key)
 }
 
 // TestCertsProfileAndCommonName checks that a role's profile and

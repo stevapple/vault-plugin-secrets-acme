@@ -44,8 +44,9 @@ func getCertFromACMEProvider(ctx context.Context, logger log.Logger, req *logica
 	request := certificate.ObtainRequest{
 		Domains: names,
 		Bundle:  true,
-		// lego v5 has no default; the role decides, and a role that has not
-		// decided gets the RSA 2048 that v4 issued unless told otherwise.
+		// lego v5 has no default; the role decides, defaulting to EC384 for
+		// newly written roles and falling back to RSA2048 for legacy roles
+		// stored without a key_type.
 		KeyType: keyType,
 		Profile: profile,
 		// v4 put the first requested name in the Subject CN; v5 leaves the CN
