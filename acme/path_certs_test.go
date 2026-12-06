@@ -315,3 +315,99 @@ func TestCertsKeyType(t *testing.T) {
 	require.Equal(t, "P-256", ecPub.Curve.Params().Name)
 	require.IsType(t, &ecdsa.PrivateKey{}, key)
 }
+
+// TestCertsProfileAndCommonName checks that a role's profile and
+// enable_common_name settings work end-to-end against Pebble: explicit
+// "default" (90d) and "shortlived" (6d) profiles yield certificates with those
+// exact lifetimes, omitting profile is accepted, an unknown profile is
+// rejected, and enable_common_name=false succeeds while keeping the DNS SAN.
+func TestCertsProfileAndCommonName(t *testing.T) {
+	config, b := getTestConfig(t)
+	createAccount(t, b, config.StorageView)
+	createRole(t, b, config.StorageView)
+
+	makeRequest(t, b, &logical.Request{
+		Operation: logical.CreateOperation,
+		Path:      "roles/default-profile",
+		Storage:   config.StorageView,
+		Data: map[string]interface{}{
+			"account":          "lenstra",
+			"allow_subdomains": true,
+			"allowed_domains":  []string{"lenstra.fr"},
+			"profile":          "default",
+		},
+	}, "")
+
+	makeRequest(t, b, &logical.Request{
+		Operation: logical.CreateOperation,
+		Path:      "roles/shortlived",
+		Storage:   config.StorageView,
+		Data: map[string]interface{}{
+			"account":            "lenstra",
+			"allow_subdomains":   true,
+			"allowed_domains":    []string{"lenstra.fr"},
+			"profile":            "shortlived",
+			"enable_common_name": false,
+		},
+	}, "")
+
+	makeRequest(t, b, &logical.Request{
+		Operation: logical.CreateOperation,
+		Path:      "roles/badprofile",
+		Storage:   config.StorageView,
+		Data: map[string]interface{}{
+			"account":          "lenstra",
+			"allow_subdomains": true,
+			"allowed_domains":  []string{"lenstra.fr"},
+			"profile":          "nonexistent",
+		},
+	}, "")
+
+	issue := func(rolePath string) (*logical.Response, *x509.Certificate) {
+		t.Helper()
+		resp := makeRequest(t, b, &logical.Request{
+			Operation: logical.CreateOperation,
+			Path:      "certs/" + rolePath,
+			Storage:   config.StorageView,
+			Data:      map[string]interface{}{"common_name": "sentry.lenstra.fr"},
+		}, "")
+		block, _ := pem.Decode([]byte(resp.Data["cert"].(string)))
+		require.NotNil(t, block)
+		leaf, err := x509.ParseCertificate(block.Bytes)
+		require.NoError(t, err)
+		return resp, leaf
+	}
+
+	// Omitting profile leaves the choice to the ACME provider. (Pebble picks
+	// among its configured profiles non-deterministically when none is named,
+	// so assert only that issuance succeeds and the lease matches whatever
+	// validity Pebble issued.)
+	unsetResp, unsetLeaf := issue("lenstra.fr")
+	assertLeaseSpansCertificate(t, unsetResp)
+	require.Equal(t, []string{"sentry.lenstra.fr"}, unsetLeaf.DNSNames)
+
+	// Explicit "default" profile: 90-day certificate.
+	defaultResp, defaultLeaf := issue("default-profile")
+	assertLeaseSpansCertificate(t, defaultResp)
+	require.Equal(t, []string{"sentry.lenstra.fr"}, defaultLeaf.DNSNames)
+	require.InDelta(t, (90 * 24 * time.Hour).Seconds(), defaultLeaf.NotAfter.Sub(defaultLeaf.NotBefore).Seconds(), 60)
+
+	// Explicit "shortlived" profile + enable_common_name=false: 6-day
+	// certificate with the DNS SAN intact (Pebble drops Subject CN regardless
+	// of the CSR, so this checks issuance succeeds rather than CSR encoding).
+	shortResp, shortLeaf := issue("shortlived")
+	assertLeaseSpansCertificate(t, shortResp)
+	require.Equal(t, []string{"sentry.lenstra.fr"}, shortLeaf.DNSNames)
+	require.InDelta(t, (6 * 24 * time.Hour).Seconds(), shortLeaf.NotAfter.Sub(shortLeaf.NotBefore).Seconds(), 60)
+
+	// Unknown profile is rejected by the ACME provider.
+	resp, err := b.HandleRequest(context.Background(), &logical.Request{
+		Operation: logical.CreateOperation,
+		Path:      "certs/badprofile",
+		Storage:   config.StorageView,
+		Data:      map[string]interface{}{"common_name": "sentry.lenstra.fr"},
+	})
+	require.Error(t, err)
+	require.NotNil(t, resp)
+	require.True(t, resp.IsError())
+}

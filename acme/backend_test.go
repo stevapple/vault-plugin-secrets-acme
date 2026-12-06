@@ -6,6 +6,7 @@ package acme
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/pem"
 	"fmt"
@@ -453,35 +454,39 @@ func TestRoles(t *testing.T) {
 	}{
 		{
 			RequestData:      map[string]interface{}{"account": "lenstra"},
-			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": false, "allowed_domains": []string{}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "RSA2048"},
+			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": false, "allowed_domains": []string{}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "RSA2048", "profile": "", "enable_common_name": true},
 		},
 		{
 			RequestData:      map[string]interface{}{"account": "lenstra", "allowed_domains": "sentry.lenstra.fr"},
-			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": false, "allowed_domains": []string{"sentry.lenstra.fr"}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "RSA2048"},
+			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": false, "allowed_domains": []string{"sentry.lenstra.fr"}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "RSA2048", "profile": "", "enable_common_name": true},
 		},
 		{
 			RequestData:      map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": true},
-			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": true, "allow_subdomains": false, "allowed_domains": []string{}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "RSA2048"},
+			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": true, "allow_subdomains": false, "allowed_domains": []string{}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "RSA2048", "profile": "", "enable_common_name": true},
 		},
 		{
 			RequestData:      map[string]interface{}{"account": "lenstra", "allow_subdomains": true, "allowed_domains": []string{"lenstra.fr"}, "cache_for_ratio": 50},
-			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": true, "allowed_domains": []string{"lenstra.fr"}, "cache_for_ratio": 50, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "RSA2048"},
+			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": true, "allowed_domains": []string{"lenstra.fr"}, "cache_for_ratio": 50, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "RSA2048", "profile": "", "enable_common_name": true},
 		},
 		{
 			RequestData:      map[string]interface{}{"account": "lenstra", "allow_subdomains": true, "allowed_domains": []string{"lenstra.fr"}, "disable_cache": true},
-			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": true, "allowed_domains": []string{"lenstra.fr"}, "cache_for_ratio": 70, "disable_cache": true, "revoke_on_lease_expiry": false, "key_type": "RSA2048"},
+			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": true, "allowed_domains": []string{"lenstra.fr"}, "cache_for_ratio": 70, "disable_cache": true, "revoke_on_lease_expiry": false, "key_type": "RSA2048", "profile": "", "enable_common_name": true},
 		},
 		{
 			RequestData:      map[string]interface{}{"account": "lenstra", "key_type": "EC256"},
-			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": false, "allowed_domains": []string{}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "EC256"},
+			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": false, "allowed_domains": []string{}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "EC256", "profile": "", "enable_common_name": true},
 		},
 		{
 			RequestData:      map[string]interface{}{"account": "lenstra", "revoke_on_lease_expiry": true},
-			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": false, "allowed_domains": []string{}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": true, "key_type": "RSA2048"},
+			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": false, "allowed_domains": []string{}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": true, "key_type": "RSA2048", "profile": "", "enable_common_name": true},
 		},
 		{
 			RequestData:      map[string]interface{}{"account": "lenstra", "allow_ip_sans": true},
-			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": true, "allow_bare_domains": false, "allow_subdomains": false, "allowed_domains": []string{}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "RSA2048"},
+			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": true, "allow_bare_domains": false, "allow_subdomains": false, "allowed_domains": []string{}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "RSA2048", "profile": "", "enable_common_name": true},
+		},
+		{
+			RequestData:      map[string]interface{}{"account": "lenstra", "profile": "shortlived", "enable_common_name": false},
+			ExpectedResponse: map[string]interface{}{"account": "lenstra", "allow_ip_sans": false, "allow_bare_domains": false, "allow_subdomains": false, "allowed_domains": []string{}, "cache_for_ratio": 70, "disable_cache": false, "revoke_on_lease_expiry": false, "key_type": "RSA2048", "profile": "shortlived", "enable_common_name": false},
 		},
 	}
 	for _, tcase := range testCases {
@@ -527,6 +532,8 @@ func TestRoles(t *testing.T) {
 			"disable_cache":          false,
 			"revoke_on_lease_expiry": false,
 			"key_type":               "RSA2048",
+			"profile":                "",
+			"enable_common_name":     true,
 		},
 	)
 
@@ -598,4 +605,76 @@ func TestRoleKeyType(t *testing.T) {
 	require.Equal(t, unset, keyFor(map[string]interface{}{"account": "lenstra", "key_type": "RSA2048"}))
 	// A different key type is a different certificate.
 	require.NotEqual(t, unset, keyFor(map[string]interface{}{"account": "lenstra", "key_type": "EC256"}))
+}
+
+func TestRoleProfileAndCommonName(t *testing.T) {
+	config, b := getTestBackend(t)
+
+	req := &logical.Request{
+		Operation: logical.CreateOperation,
+		Path:      "roles/lenstra.fr",
+		Storage:   config.StorageView,
+	}
+	schema := pathCerts(&backend{}).Fields
+	certData := &framework.FieldData{
+		Raw:    map[string]interface{}{"role": "lenstra.fr", "common_name": "www.lenstra.fr"},
+		Schema: schema,
+	}
+
+	keyFor := func(data map[string]interface{}) string {
+		t.Helper()
+		req.Data = data
+		makeRequest(t, b, req, "")
+		r, err := getRole(context.Background(), config.StorageView, req.Path)
+		require.NoError(t, err)
+		require.NotNil(t, r)
+		k, err := getCacheKey(r, certData)
+		require.NoError(t, err)
+		return k
+	}
+
+	// Expected cache key when Profile and DisableCommonName are omitted from the
+	// encoded role; hashing the literal payload catches dropping either omitempty
+	// tag instead of shifting both sides together.
+	const expectedPayload = `{"Account":"lenstra","AllowedDomains":[],"AllowBareDomains":false,"AllowSubdomains":false,"DisableCache":false,"CacheForRatio":70}` +
+		`{"alternative_names":[],"common_name":"www.lenstra.fr","role":"lenstra.fr"}`
+	expectedCacheKey := fmt.Sprintf("%s%x", cachePrefix, sha256.Sum256([]byte(expectedPayload)))
+
+	// Defaults keep the existing cache key: explicit defaults hash the same as
+	// omitting both fields, and the same as a role stored without either field.
+	unset := keyFor(map[string]interface{}{"account": "lenstra"})
+	require.Equal(t, expectedCacheKey, unset)
+	require.Equal(t, expectedCacheKey, keyFor(map[string]interface{}{"account": "lenstra", "profile": "", "enable_common_name": true}))
+
+	// A stored entry lacking both fields reads back with the defaults and
+	// hashes to the exact same cache key.
+	entry, err := logical.StorageEntryJSON("roles/legacy", map[string]interface{}{
+		"Account":        "lenstra",
+		"AllowedDomains": []string{},
+		"CacheForRatio":  70,
+	})
+	require.NoError(t, err)
+	require.NoError(t, config.StorageView.Put(context.Background(), entry))
+	legacyRead := makeRequest(t, b, &logical.Request{
+		Operation: logical.ReadOperation,
+		Path:      "roles/legacy",
+		Storage:   config.StorageView,
+	}, "")
+	require.Equal(t, "", legacyRead.Data["profile"])
+	require.Equal(t, true, legacyRead.Data["enable_common_name"])
+	loaded, err := getRole(context.Background(), config.StorageView, "roles/legacy")
+	require.NoError(t, err)
+	legacyKey, err := getCacheKey(loaded, certData)
+	require.NoError(t, err)
+	require.Equal(t, expectedCacheKey, legacyKey)
+
+	// Setting a profile or disabling the Common Name produces a distinct cache key.
+	withProfile := keyFor(map[string]interface{}{"account": "lenstra", "profile": "shortlived"})
+	withoutCN := keyFor(map[string]interface{}{"account": "lenstra", "enable_common_name": false})
+	both := keyFor(map[string]interface{}{"account": "lenstra", "profile": "shortlived", "enable_common_name": false})
+	require.NotEqual(t, unset, withProfile)
+	require.NotEqual(t, unset, withoutCN)
+	require.NotEqual(t, withProfile, withoutCN)
+	require.NotEqual(t, withProfile, both)
+	require.NotEqual(t, withoutCN, both)
 }

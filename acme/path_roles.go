@@ -65,6 +65,15 @@ func pathRoles(b *backend) []*framework.Path {
 					AllowedValues: keyTypes,
 					Description:   "Type of the private key generated for each certificate, named as for an account's key_type. RSA2048 by default, which is what every certificate got before the setting existed.",
 				},
+				"profile": {
+					Type:        framework.TypeString,
+					Description: "ACME certificate profile to request from the provider (draft-ietf-acme-profiles). Empty uses the provider's default profile.",
+				},
+				"enable_common_name": {
+					Type:        framework.TypeBool,
+					Default:     true,
+					Description: "Put the first requested name in the CSR's Subject Common Name. True by default to preserve historical behaviour; set to false when using ACME profiles or providers that omit or reject the Common Name.",
+				},
 			},
 			Operations: map[logical.Operation]framework.OperationHandler{
 				logical.CreateOperation: &framework.PathOperation{
@@ -109,6 +118,8 @@ func (b *backend) roleCreateOrUpdate(ctx context.Context, req *logical.Request, 
 	r := role{
 		Account:             data.Get("account").(string),
 		KeyType:             keyType,
+		Profile:             data.Get("profile").(string),
+		DisableCommonName:   !data.Get("enable_common_name").(bool),
 		AllowedDomains:      data.Get("allowed_domains").([]string),
 		AllowBareDomains:    data.Get("allow_bare_domains").(bool),
 		AllowSubdomains:     data.Get("allow_subdomains").(bool),
@@ -155,6 +166,8 @@ func (b *backend) roleRead(ctx context.Context, req *logical.Request, _ *framewo
 			"cache_for_ratio":        r.CacheForRatio,
 			"revoke_on_lease_expiry": r.RevokeOnLeaseExpiry,
 			"key_type":               r.keyTypeName(),
+			"profile":                r.Profile,
+			"enable_common_name":     !r.DisableCommonName,
 		},
 	}, nil
 }
@@ -193,6 +206,12 @@ type role struct {
 	// omitempty keeps roles that never set it, and roles set to the default,
 	// on the cache keys they had before the field existed.
 	KeyType string `json:",omitempty"`
+	// Both profile and Common Name inclusion change the issued certificate, so
+	// both belong in the hash; omitempty keeps roles left at the defaults on
+	// their existing cache keys. DisableCommonName is stored inverted so roles
+	// written before the field existed keep enable_common_name=true.
+	Profile           string `json:",omitempty"`
+	DisableCommonName bool   `json:",omitempty"`
 }
 
 // defaultCertKeyType is what every certificate was issued with before a role
