@@ -63,7 +63,7 @@ func pathRoles(b *backend) []*framework.Path {
 					Type:          framework.TypeString,
 					Default:       defaultCertKeyType,
 					AllowedValues: keyTypes,
-					Description:   "Type of the private key generated for each certificate, named as for an account's key_type. RSA2048 by default, which is what every certificate got before the setting existed.",
+					Description:   "Type of the private key generated for each certificate, named as for an account's key_type. EC384 by default for roles created or updated without an explicit value; pre-existing roles stored without one keep RSA2048 until rewritten.",
 				},
 				"profile": {
 					Type:        framework.TypeString,
@@ -107,12 +107,6 @@ func (b *backend) roleCreateOrUpdate(ctx context.Context, req *logical.Request, 
 	keyType := data.Get("key_type").(string)
 	if _, err := getKeyType(keyType); err != nil {
 		return logical.ErrorResponse(err.Error()), nil
-	}
-	if keyType == defaultCertKeyType {
-		// Stored as the empty string so that the role hashes, and so caches,
-		// exactly as it did before key_type existed: an explicit RSA2048 and
-		// no setting at all order the same certificate.
-		keyType = ""
 	}
 
 	r := role{
@@ -202,9 +196,10 @@ type role struct {
 	// will accept is a policy question, and answering it differently must not
 	// invalidate the certificates already cached under the role.
 	AllowIPSANs bool `json:"-"`
-	// The key type does change the certificate, so it belongs in the hash;
-	// omitempty keeps roles that never set it, and roles set to the default,
-	// on the cache keys they had before the field existed.
+	// The key type changes the certificate that gets issued, so it belongs in
+	// the cache key hash. Every newly written role stores its key type
+	// explicitly (never collapsed to ""); omitempty keeps untouched legacy
+	// roles stored with KeyType == "" on the exact cache keys they already had.
 	KeyType string `json:",omitempty"`
 	// Both profile and Common Name inclusion change the issued certificate, so
 	// both belong in the hash; omitempty keeps roles left at the defaults on
@@ -214,14 +209,19 @@ type role struct {
 	DisableCommonName bool   `json:",omitempty"`
 }
 
-// defaultCertKeyType is what every certificate was issued with before a role
-// could choose, and what an unset key_type still means.
-const defaultCertKeyType = "RSA2048"
+// defaultCertKeyType is the key type written when a role is created or updated
+// without an explicit key_type.
+const defaultCertKeyType = "EC384"
+
+// legacyCertKeyType is what a pre-existing stored role with KeyType == ""
+// resolves to, preserving behaviour and cache keys for untouched roles across
+// upgrades.
+const legacyCertKeyType = "RSA2048"
 
 // keyTypeName returns the role's key type as a caller would have written it.
 func (r *role) keyTypeName() string {
 	if r.KeyType == "" {
-		return defaultCertKeyType
+		return legacyCertKeyType
 	}
 	return r.KeyType
 }

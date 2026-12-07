@@ -55,6 +55,10 @@ func TestAccounts(t *testing.T) {
 			"RSA2048",
 		},
 		{
+			"RSA3072",
+			"RSA3072",
+		},
+		{
 			"RSA4096",
 			"RSA4096",
 		},
