@@ -25,7 +25,7 @@ import (
 // resolvers issuing at once would otherwise check against each other's.
 var dnsChallengeMu sync.Mutex
 
-func getCertFromACMEProvider(ctx context.Context, logger log.Logger, req *logical.Request, a *account, names []string, keyType certcrypto.KeyType) (*certificate.Resource, error) {
+func getCertFromACMEProvider(ctx context.Context, logger log.Logger, req *logical.Request, a *account, names []string, keyType certcrypto.KeyType, profile string, enableCommonName bool) (*certificate.Resource, error) {
 	if a.Provider != "" {
 		dnsChallengeMu.Lock()
 		defer dnsChallengeMu.Unlock()
@@ -47,8 +47,11 @@ func getCertFromACMEProvider(ctx context.Context, logger log.Logger, req *logica
 		// lego v5 has no default; the role decides, and a role that has not
 		// decided gets the RSA 2048 that v4 issued unless told otherwise.
 		KeyType: keyType,
+		Profile: profile,
 		// v4 put the first requested name in the Subject CN; v5 leaves the CN
-		// empty unless asked. Keep it, for whatever reads the CN.
+		// empty unless asked. Keep it on by default, for whatever reads the CN,
+		// while letting a role turn it off for profiles or CAs that omit or
+		// reject it.
 		//
 		// This holds for an address as much as for a name: asked for an IP
 		// identifier (RFC 8738), lego writes the address into the CSR's
@@ -56,7 +59,7 @@ func getCertFromACMEProvider(ctx context.Context, logger log.Logger, req *logica
 		// against such a CSR without complaint, so there is nothing to turn
 		// off for an address. What a given ACME server puts in the CN of the
 		// certificate it hands back is its own decision either way.
-		EnableCommonName: true,
+		EnableCommonName: enableCommonName,
 	}
 
 	return client.Certificate.Obtain(ctx, request)

@@ -135,7 +135,7 @@ func (b *backend) certCreate(ctx context.Context, req *logical.Request, data *fr
 		if err != nil {
 			return nil, fmt.Errorf("role has an unusable key_type: %w", err)
 		}
-		cert, err = getCertFromACMEProvider(ctx, b.Logger(), req, a, names, keyType)
+		cert, err = getCertFromACMEProvider(ctx, b.Logger(), req, a, names, keyType, r.Profile, !r.DisableCommonName)
 		if err != nil {
 			return logical.ErrorResponse("Failed to validate certificate signing request: %s", err), err
 		}
