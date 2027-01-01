@@ -32,7 +32,7 @@ jobs:
         go-version-file: go.work
 
     - name: Run golangci-lint
-      uses: golangci/golangci-lint-action@v9
+      uses: golangci/golangci-lint-action@v10
       with:
         # Minor, not patch: golangci-lint adds and tightens linters in minor
         # releases, so floating them turns an unrelated pull request red with
